@@ -1,0 +1,82 @@
+# ---------------------------------------------------------------------------
+# HTTP — ACME challenges + redirect to HTTPS (both domains)
+# ---------------------------------------------------------------------------
+server {
+    listen 80;
+    server_name ${CABIN_DOMAIN} www.${CABIN_DOMAIN} ${DEJAVU_DOMAIN} www.${DEJAVU_DOMAIN};
+
+    location /.well-known/acme-challenge/ {
+        root /var/www/certbot;
+    }
+
+    location / {
+        return 301 https://$host$request_uri;
+    }
+}
+
+# ---------------------------------------------------------------------------
+# Cabin app
+# ---------------------------------------------------------------------------
+
+server {
+    listen 443 ssl;
+    server_name www.${CABIN_DOMAIN};
+
+    ssl_certificate     /etc/letsencrypt/live/${CABIN_DOMAIN}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/${CABIN_DOMAIN}/privkey.pem;
+    ssl_protocols       TLSv1.2 TLSv1.3;
+    ssl_ciphers         HIGH:!aNULL:!MD5;
+
+    return 301 https://${CABIN_DOMAIN}$request_uri;
+}
+
+server {
+    listen 443 ssl;
+    server_name ${CABIN_DOMAIN};
+
+    ssl_certificate     /etc/letsencrypt/live/${CABIN_DOMAIN}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/${CABIN_DOMAIN}/privkey.pem;
+    ssl_protocols       TLSv1.2 TLSv1.3;
+    ssl_ciphers         HIGH:!aNULL:!MD5;
+
+    location / {
+        proxy_pass         http://cabin-app:${CABIN_PORT};
+        proxy_set_header   Host $host;
+        proxy_set_header   X-Real-IP $remote_addr;
+        proxy_set_header   X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header   X-Forwarded-Proto $scheme;
+    }
+}
+
+# ---------------------------------------------------------------------------
+# tanzatelier-dejavu.ch — static site
+# ---------------------------------------------------------------------------
+
+server {
+    listen 443 ssl;
+    server_name www.${DEJAVU_DOMAIN};
+
+    ssl_certificate     /etc/letsencrypt/live/${DEJAVU_DOMAIN}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/${DEJAVU_DOMAIN}/privkey.pem;
+    ssl_protocols       TLSv1.2 TLSv1.3;
+    ssl_ciphers         HIGH:!aNULL:!MD5;
+
+    return 301 https://${DEJAVU_DOMAIN}$request_uri;
+}
+
+server {
+    listen 443 ssl;
+    server_name ${DEJAVU_DOMAIN};
+
+    ssl_certificate     /etc/letsencrypt/live/${DEJAVU_DOMAIN}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/${DEJAVU_DOMAIN}/privkey.pem;
+    ssl_protocols       TLSv1.2 TLSv1.3;
+    ssl_ciphers         HIGH:!aNULL:!MD5;
+
+    root /srv/dejavu;
+    index index.html;
+
+    location / {
+        try_files $uri $uri/ $uri.html =404;
+    }
+}
